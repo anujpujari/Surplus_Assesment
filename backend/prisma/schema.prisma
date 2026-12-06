@@ -1,0 +1,95 @@
+generator client {
+  provider      = "prisma-client-js"
+  // "native" for local dev / tests, debian-openssl-3.0.x for the node:22-slim images.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Lifecycle of an incoming webhook event.
+///   PENDING     -> waiting for its first attempt
+///   PROCESSING  -> claimed by a worker that holds a lease
+///   RETRY_WAIT  -> last attempt failed / was abandoned, waiting for next_attempt_at
+///   SUCCEEDED   -> terminal, exactly one processed_orders row exists
+///   FAILED      -> terminal, retry budget exhausted (can be manually retried)
+enum EventStatus {
+  PENDING
+  PROCESSING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+}
+
+enum AttemptResult {
+  IN_PROGRESS
+  SUCCEEDED
+  FAILED
+  ABANDONED
+}
+
+/// The inbox + job queue. One row per distinct eventId.
+model WebhookEvent {
+  id              String      @id @default(uuid()) @db.Uuid
+  eventId         String      @unique @map("event_id")
+  type            String
+  orderId         String      @map("order_id")
+  /// The full original request body. Never updated after insert (first delivery wins).
+  payload         Json
+  status          EventStatus @default(PENDING)
+  /// Total attempts ever started. Doubles as the global, never-resetting attempt number.
+  attemptCount    Int         @default(0) @map("attempt_count")
+  /// Attempts started in the current retry budget. Reset to 0 by a manual retry.
+  attemptsInCycle Int         @default(0) @map("attempts_in_cycle")
+  /// Size of the current retry budget (captured from MAX_ATTEMPTS at ingestion / manual retry).
+  maxAttempts     Int         @map("max_attempts")
+  /// Incremented on each manual retry.
+  retryGeneration Int         @default(0) @map("retry_generation")
+  /// Always set by the database (see insertEventIfAbsent): scheduling uses only the DB clock.
+  nextAttemptAt   DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedBy        String?     @map("locked_by")
+  leaseExpiresAt  DateTime?   @map("lease_expires_at") @db.Timestamptz(3)
+  /// Fencing token. Incremented on every claim; every write by a worker must match it.
+  leaseToken      BigInt      @default(0) @map("lease_token")
+  lastError       String?     @map("last_error")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  completedAt     DateTime?   @map("completed_at") @db.Timestamptz(3)
+
+  attempts ProcessingAttempt[]
+
+  @@index([createdAt])
+  @@map("webhook_events")
+}
+
+/// Append-only history of every processing attempt.
+model ProcessingAttempt {
+  id              String        @id @default(uuid()) @db.Uuid
+  webhookEventId  String        @map("webhook_event_id") @db.Uuid
+  attemptNumber   Int           @map("attempt_number")
+  retryGeneration Int           @map("retry_generation")
+  workerId        String        @map("worker_id")
+  leaseToken      BigInt        @map("lease_token")
+  result          AttemptResult @default(IN_PROGRESS)
+  error           String?
+  startedAt       DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  event WebhookEvent @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+
+  @@unique([webhookEventId, attemptNumber])
+  @@map("processing_attempts")
+}
+
+/// The business side effect. UNIQUE(event_id) is the last line of defence against duplicates.
+model ProcessedOrder {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @map("order_id")
+  eventId     String   @unique @map("event_id")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@map("processed_orders")
+}
