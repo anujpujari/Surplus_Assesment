@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+body { font: 13px/1.4 system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #fafafa; }
+main { padding: 16px 24px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 18px; margin: 0 0 8px; }
+.mono { font-family: ui-monospace, Menlo, monospace; }
+.muted { color: #777; }
+.err { color: #b42318; }
+.small { font-size: 12px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chip { padding: 4px 10px; border: 1px solid #ddd; border-radius: 14px; background: #fff; text-decoration: none; color: inherit; }
+.chip.active { outline: 2px solid #333; }
+.badge { padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.s-PENDING { background: #e0ecff; } .s-PROCESSING { background: #fff1c2; } .s-RETRY_WAIT { background: #ffe1c2; }
+.s-SUCCEEDED { background: #d6f5dd; } .s-FAILED { background: #fdd; }
+.r-IN_PROGRESS { background: #fff1c2; } .r-SUCCEEDED { background: #d6f5dd; } .r-FAILED { background: #fdd; } .r-ABANDONED { background: #e5e5e5; }
+table { border-collapse: collapse; width: 100%; }
+table.events > thead th { text-align: left; padding: 6px; border-bottom: 2px solid #ddd; }
+.rowwrap { padding: 0; border-bottom: 1px solid #eee; }
+summary { display: grid; grid-template-columns: 2fr 1.3fr 1fr 1.4fr 2fr .6fr 3fr 1fr .8fr; gap: 6px; padding: 6px; cursor: pointer; align-items: center; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { background: #f0f0f0; }
+table.events > thead tr { display: grid; grid-template-columns: 2fr 1.3fr 1fr 1.4fr 2fr .6fr 3fr 1fr .8fr; gap: 6px; }
+table.attempts { margin: 4px 0 10px 24px; width: calc(100% - 24px); background: #fff; }
+table.attempts th, table.attempts td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #f0f0f0; }
+.refresh { font-size: 12px; color: #555; }
+button { font: inherit; padding: 2px 10px; cursor: pointer; }
